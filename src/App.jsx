@@ -508,13 +508,16 @@ function App() {
       .slice(0, 3);
   }, [atRiskStudentsList]);
 
+  // Theme colours for charts: #3B82F6 in light mode, muted #6B8EE8 in dark mode
+  const brandColor = darkMode ? '#6b8ee8' : '#3b82f6';
+
   const riskChartData = {
     labels: ['On Track', 'At Risk'],
     datasets: [
       {
         data: [onTrackCount, atRiskCount],
-        backgroundColor: ['#10b981', '#ef4444'],
-        borderColor: darkMode ? '#0f1014' : '#ffffff',
+        backgroundColor: [brandColor, '#ef4444'],
+        borderColor: darkMode ? '#23252b' : '#ffffff',
         borderWidth: 3
       }
     ]
@@ -531,8 +534,8 @@ function App() {
           Math.max(45, avgEvalScore - 2),
           avgEvalScore
         ],
-        borderColor: '#6366f1',
-        backgroundColor: 'rgba(99, 102, 241, 0.16)',
+        borderColor: brandColor,
+        backgroundColor: darkMode ? 'rgba(107, 142, 232, 0.18)' : 'rgba(59, 130, 246, 0.12)',
         tension: 0.4,
         fill: true,
         pointRadius: 4
@@ -545,8 +548,9 @@ function App() {
           Math.max(50, avgSubmission - 1),
           avgSubmission
         ],
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.08)',
+        borderColor: darkMode ? '#a9bff5' : '#93c5fd',
+        backgroundColor: 'transparent',
+        borderDash: [6, 4],
         tension: 0.4,
         fill: false,
         pointRadius: 4
@@ -566,8 +570,8 @@ function App() {
     ]
   };
 
-  const chartTextColor = darkMode ? '#9ca3af' : '#475569';
-  const chartGridColor = darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const chartTextColor = darkMode ? '#9ca3af' : '#64748b';
+  const chartGridColor = darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
 
   const commonChartOptions = {
     responsive: true,
@@ -892,7 +896,7 @@ function App() {
             <div className={`theme-switch-track ${darkMode ? 'active' : ''}`}>
               <div className="theme-switch-thumb" />
             </div>
-            <span className="small fw-semibold" style={{ color: darkMode ? '#818cf8' : 'var(--text-secondary)' }}>
+            <span className="small fw-semibold" style={{ color: darkMode ? 'var(--brand)' : 'var(--text-secondary)' }}>
               {darkMode ? 'ON' : 'OFF'}
             </span>
           </div>

@@ -1,32 +1,163 @@
-:root {
-  --bg-canvas: #f4f6f9;
+/* ==========================================================
+   Theme tokens
+   Light: Background #F8FAFC · Primary #3B82F6 · Cards #FFFFFF · Accent #DBEAFE
+   Dark:  charcoal background, lifted borderless cards, muted blue accent
+   ========================================================== */
+:root,
+[data-theme='light'] {
+  --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
-  --bg-elevated: #f8fafc;
-  --border-subtle: rgba(15, 23, 42, 0.1);
+  --bg-elevated: #f1f5f9;
+  --border-subtle: rgba(15, 23, 42, 0.06);
   --text-primary: #0f172a;
-  --text-secondary: #475569;
+  --text-secondary: #64748b;
+
+  --brand: #3b82f6;
+  --brand-hover: #2563eb;
+  --brand-rgb: 59, 130, 246;
+  --brand-soft: #dbeafe;
+  --brand-soft-text: #1d4ed8;
+
+  --card-radius: 16px;
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --card-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.05), 0 12px 32px rgba(15, 23, 42, 0.09);
+  --page-glow: none;
 }
 
 [data-theme='dark'] {
-  --bg-canvas: #0b0d12;
-  --bg-surface: #13161f;
-  --bg-elevated: #1a1e29;
-  --border-subtle: rgba(255, 255, 255, 0.09);
+  --bg-canvas: #1a1b1f;
+  --bg-surface: #23252b;
+  --bg-elevated: #2b2e35;
+  --border-subtle: rgba(255, 255, 255, 0.06);
   --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
+  --text-secondary: #9ca3af;
+
+  --brand: #6b8ee8;
+  --brand-hover: #5a7fe0;
+  --brand-rgb: 107, 142, 232;
+  --brand-soft: rgba(107, 142, 232, 0.16);
+  --brand-soft-text: #a9bff5;
+
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --card-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);
+  /* Soft navy wave in the lower right, like the reference */
+  --page-glow:
+    radial-gradient(ellipse 50% 65% at 80% 110%, rgba(44, 62, 120, 0.75), transparent 72%),
+    radial-gradient(ellipse 30% 45% at 100% 85%, rgba(52, 74, 140, 0.45), transparent 70%);
+}
+
+/* Map the tokens onto Bootstrap so buttons, links, badges and form focus follow the theme */
+[data-bs-theme='light'],
+[data-bs-theme='dark'] {
+  --bs-body-bg: var(--bg-canvas);
+  --bs-body-color: var(--text-primary);
+  --bs-secondary-color: var(--text-secondary);
+  --bs-border-color: var(--border-subtle);
+  --bs-primary: var(--brand);
+  --bs-primary-rgb: var(--brand-rgb);
+  --bs-primary-bg-subtle: var(--brand-soft);
+  --bs-primary-text-emphasis: var(--brand-soft-text);
+  --bs-link-color: var(--brand);
+  --bs-link-color-rgb: var(--brand-rgb);
+  --bs-link-hover-color: var(--brand-hover);
+  --bs-focus-ring-color: rgba(var(--brand-rgb), 0.25);
+}
+
+[data-bs-theme='dark'] {
+  --bs-body-bg: var(--bg-canvas);
+  --bs-tertiary-bg: var(--bg-elevated);
 }
 
 body {
   background-color: var(--bg-canvas) !important;
+  background-image: var(--page-glow);
+  background-attachment: fixed;
   color: var(--text-primary) !important;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+/* Remove the thin side lines the Vite starter puts on #root */
+#root {
+  border-inline: none;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  border-radius: 10px;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--brand);
+  --bs-btn-border-color: var(--brand);
+  --bs-btn-hover-bg: var(--brand-hover);
+  --bs-btn-hover-border-color: var(--brand-hover);
+  --bs-btn-active-bg: var(--brand-hover);
+  --bs-btn-active-border-color: var(--brand-hover);
+  --bs-btn-disabled-bg: var(--brand);
+  --bs-btn-disabled-border-color: var(--brand);
+  --bs-btn-color: #ffffff;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-active-color: #ffffff;
+  box-shadow: 0 2px 6px rgba(var(--brand-rgb), 0.25);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--brand);
+  --bs-btn-border-color: var(--brand);
+  --bs-btn-hover-bg: var(--brand-soft);
+  --bs-btn-hover-color: var(--brand-soft-text);
+  --bs-btn-hover-border-color: var(--brand);
+  --bs-btn-active-bg: var(--brand-soft);
+  --bs-btn-active-color: var(--brand-soft-text);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--text-secondary);
+  --bs-btn-border-color: var(--border-subtle);
+  --bs-btn-bg: var(--bg-surface);
+  --bs-btn-hover-bg: var(--brand-soft);
+  --bs-btn-hover-color: var(--brand-soft-text);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-bg: var(--brand-soft);
+  --bs-btn-active-color: var(--brand-soft-text);
+}
+
+.btn-outline-info {
+  --bs-btn-color: var(--brand);
+  --bs-btn-border-color: rgba(var(--brand-rgb), 0.45);
+  --bs-btn-hover-bg: var(--brand-soft);
+  --bs-btn-hover-color: var(--brand-soft-text);
+  --bs-btn-hover-border-color: var(--brand);
+  --bs-btn-active-bg: var(--brand-soft);
+  --bs-btn-active-color: var(--brand-soft-text);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 0.2rem rgba(var(--brand-rgb), 0.2) !important;
+}
+
+.page-link {
+  --bs-pagination-active-bg: var(--brand);
+  --bs-pagination-active-border-color: var(--brand);
+}
+
+.progress-bar {
+  background-color: var(--brand);
+}
+
+/* ---------- Cards ---------- */
 .saas-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+[data-theme='dark'] .saas-card,
+[data-theme='dark'] .kpi-card {
+  border-color: transparent;
 }
 
 .kpi-card {
@@ -34,13 +165,26 @@ body {
   overflow: hidden;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 1.15rem 1.25rem;
+  border-radius: var(--card-radius);
+  padding: 1.25rem 1.4rem;
   height: 100%;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--card-shadow);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
+.kpi-card:hover {
+  box-shadow: var(--card-shadow-hover);
+  transform: translateY(-2px);
+}
+
+.kpi-card .text-uppercase {
+  text-transform: none !important;
+  font-size: 0.9rem;
+}
+
+/* The coloured strip is hidden for the cleaner mockup look; delete this rule to bring it back */
 .kpi-accent-bar {
+  display: none;
   position: absolute;
   top: 0;
   left: 0;
@@ -71,7 +215,7 @@ body {
 }
 
 .theme-switch-track.active {
-  background-color: #6366f1;
+  background-color: var(--brand);
 }
 
 .theme-switch-thumb {
@@ -119,7 +263,7 @@ body {
 }
 
 .saas-table tbody tr:hover {
-  background-color: var(--bg-elevated);
+  background-color: var(--brand-soft);
 }
 
 .learner-avatar {
@@ -156,6 +300,6 @@ body {
 .saas-modal-content {
   background-color: var(--bg-surface) !important;
   border: 1px solid var(--border-subtle) !important;
-  border-radius: 14px !important;
+  border-radius: var(--card-radius) !important;
   color: var(--text-primary) !important;
 }
