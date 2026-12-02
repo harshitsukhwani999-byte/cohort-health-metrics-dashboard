@@ -1,161 +1,179 @@
-:root {
-  --bg-canvas: #f4f6f9;
-  --bg-surface: #ffffff;
-  --bg-elevated: #f8fafc;
-  --border-subtle: rgba(15, 23, 42, 0.1);
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-}
+/* Dashboard component styles. Colours come from the tokens in index.css. */
 
-[data-theme='dark'] {
-  --bg-canvas: #0b0d12;
-  --bg-surface: #13161f;
-  --bg-elevated: #1a1e29;
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-}
-
-body {
-  background-color: var(--bg-canvas) !important;
-  color: var(--text-primary) !important;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.saas-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+.navbar-brand .brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: var(--chd-accent);
+  color: #fff;
 }
 
 .kpi-card {
-  position: relative;
-  overflow: hidden;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 1.15rem 1.25rem;
+  border: 0;
+  border-radius: 0.9rem;
   height: 100%;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
 }
-
-.kpi-accent-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-}
-
-.theme-switch-wrapper {
+.kpi-card .kpi-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.7rem;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background-color: var(--bg-elevated);
-  cursor: pointer;
-  -webkit-user-select: none;
-  user-select: none;
+  justify-content: center;
+  font-size: 1.2rem;
 }
-
-.theme-switch-track {
-  width: 34px;
-  height: 18px;
-  border-radius: 999px;
-  background-color: #64748b;
-  position: relative;
-  transition: background-color 0.2s ease;
+.kpi-value {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
-
-.theme-switch-track.active {
-  background-color: #6366f1;
-}
-
-.theme-switch-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background-color: #ffffff;
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  transition: transform 0.2s ease;
-}
-
-.theme-switch-track.active .theme-switch-thumb {
-  transform: translateX(16px);
-}
-
-.saas-input {
-  background-color: var(--bg-elevated) !important;
-  border: 1px solid var(--border-subtle) !important;
-  color: var(--text-primary) !important;
-}
-
-.saas-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.saas-table thead th {
-  font-size: 0.76rem;
-  font-weight: 600;
+.kpi-label {
+  font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--text-secondary);
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--border-subtle);
-  background-color: var(--bg-elevated);
-  white-space: nowrap;
+  color: var(--bs-secondary-color);
 }
 
-.saas-table tbody td {
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--border-subtle);
-  vertical-align: middle;
+.benchmark-bar {
+  position: relative;
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: var(--bs-secondary-bg);
+  overflow: visible;
+}
+.benchmark-bar .fill {
+  height: 100%;
+  border-radius: 1rem;
+}
+.benchmark-bar .marker {
+  position: absolute;
+  top: -0.25rem;
+  width: 2px;
+  height: 1rem;
+  background: var(--bs-emphasis-color);
 }
 
-.saas-table tbody tr:hover {
-  background-color: var(--bg-elevated);
+.panel {
+  border: 0;
+  border-radius: 0.9rem;
+  height: 100%;
+}
+.panel .card-header {
+  background: transparent;
+  border-bottom: 1px solid var(--bs-border-color-translucent);
+  font-weight: 600;
 }
 
-.learner-avatar {
-  width: 36px;
-  height: 36px;
+.chart-box {
+  position: relative;
+  height: 240px;
+}
+
+.rank-badge {
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 0.8rem;
   flex-shrink: 0;
 }
+.rank-1 { background: #f5c542; color: #3d2f00; }
+.rank-2 { background: #c9ced6; color: #2b2f36; }
+.rank-3 { background: #d79a63; color: #3a1f05; }
 
-.avatar-safe {
-  background-color: rgba(16, 185, 129, 0.15);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.35);
-}
-
-.avatar-risk {
-  background-color: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.35);
-}
-
-.nowrap-id {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
+.table-directory td,
+.table-directory th {
+  vertical-align: middle;
   white-space: nowrap;
 }
+.table-directory tr.row-risk td:first-child {
+  box-shadow: inset 3px 0 0 var(--chd-risk);
+}
+.table-directory .inline-input {
+  width: 5.2rem;
+}
+.pct-ok { color: var(--chd-ok); font-weight: 600; }
+.pct-risk { color: var(--chd-risk); font-weight: 600; }
 
-.saas-modal-content {
-  background-color: var(--bg-surface) !important;
-  border: 1px solid var(--border-subtle) !important;
-  border-radius: 14px !important;
-  color: var(--text-primary) !important;
+.mini-bar {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--bs-secondary-bg);
+  width: 4.5rem;
+}
+.mini-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.drawer-backdrop,
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1040;
+}
+.offcanvas.show-drawer {
+  visibility: visible;
+  transform: none;
+  z-index: 1045;
+}
+.modal.d-block {
+  overflow-y: auto;
+  z-index: 1055;
+}
+
+.log-item {
+  border-left: 3px solid var(--bs-border-color);
+}
+.log-item.answered {
+  border-left-color: var(--chd-ok);
+}
+.log-item.pending {
+  border-left-color: var(--chd-warn);
+}
+
+.toast-stack {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1090;
+  max-width: 360px;
+}
+
+.login-hero {
+  min-height: 100vh;
+  background: radial-gradient(circle at 20% 20%, rgba(79, 70, 229, 0.18), transparent 40%),
+    radial-gradient(circle at 80% 80%, rgba(25, 135, 84, 0.15), transparent 40%);
+}
+
+@media (max-width: 576px) {
+  .kpi-value { font-size: 1.5rem; }
+}
+@media print {
+  .navbar, .no-print { display: none !important; }
+}
+
+  .thead-soft th, .thead-soft th .btn {
+  font-size: 0.875rem;
+}
+.thead-soft th {
+  background: var(--bs-secondary-bg);
+  color: var(--bs-emphasis-color);
+  font-weight: 600;
+}
+
+/* Let grid children shrink so wide tables scroll inside their card instead of widening the page. */
+.d-grid > * {
+  min-width: 0;
+}
+.min-w-0 {
+  min-width: 0;
 }
