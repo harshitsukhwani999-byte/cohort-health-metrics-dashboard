@@ -66,7 +66,7 @@ export function warningEmail(student, { senderName = 'Program Team', cohortName 
     `Submission completion: ${pct(student.submission?.percentage)} (minimum 60%)`,
     '',
     student.atRisk
-      ? 'Please reply to this email or contact your mentor this week so we can plan support together.'
+      ? 'Please reply to this email or contact the program team this week so we can plan support together.'
       : 'Keep up the good work.',
     '',
     'Regards,',
@@ -108,7 +108,7 @@ export function bulkWarningMailto(students, { senderName = 'Program Team', cohor
     'Dear student and guardian,',
     '',
     'Our records show that the student currently has attendance below 75% or submission completion below 60%.',
-    'Please contact your mentor this week so we can agree on a support plan.',
+    'Please contact the program team this week so we can agree on a support plan.',
     '',
     'Regards,',
     senderName,

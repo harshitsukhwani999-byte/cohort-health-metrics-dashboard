@@ -1,56 +1,57 @@
 import { useMemo, useState } from 'react';
-import { DEFAULT_THRESHOLDS } from '../utils/index.js';
+import { BATCH_ID, DEFAULT_THRESHOLDS } from '../utils/index.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCohortMetrics, useCohortStudents, useCohorts, useOutreachLog, useStudentMutations } from '../hooks/useDashboardData.js';
 import { useOutreach } from '../hooks/useOutreach.js';
 import AppNavbar from './AppNavbar.jsx';
 import SummaryCards from './SummaryCards.jsx';
 import ChartsPanel from './ChartsPanel.jsx';
-import Leaderboards from './Leaderboards.jsx';
+import PerformancePanel from './PerformancePanel.jsx';
 import LearnerDirectory from './LearnerDirectory.jsx';
-import CohortComparison from './CohortComparison.jsx';
 import StudentFormModal from './StudentFormModal.jsx';
 import StudentDetailModal from './StudentDetailModal.jsx';
 import ImportModal from './ImportModal.jsx';
 import ConfirmModal from './ConfirmModal.jsx';
 import OutreachDrawer from './OutreachDrawer.jsx';
 import MetricDictionaryModal from './MetricDictionaryModal.jsx';
-import { EmptyState, ErrorState, Loading } from './StateViews.jsx';
+import { ErrorState, Loading } from './StateViews.jsx';
 
 export default function Dashboard() {
-  const { user, isLead, logout } = useAuth();
+  const { logout, source } = useAuth();
   const notify = useToast();
+  const queryClient = useQueryClient();
   const cohortsQuery = useCohorts();
-  const cohorts = useMemo(() => cohortsQuery.data?.cohorts || [], [cohortsQuery.data]);
   const thresholds = cohortsQuery.data?.thresholds || DEFAULT_THRESHOLDS;
-  const [chosenCohortId, setCohortId] = useState(null);
-  // Fall back to the first permitted cohort if nothing (or a removed cohort) is chosen.
-  const cohortId = cohorts.some((c) => c.id === chosenCohortId) ? chosenCohortId : cohorts[0]?.id || null;
+  const cohort = cohortsQuery.data?.cohorts?.find((c) => c.id === BATCH_ID);
 
-  const cohort = cohorts.find((c) => c.id === cohortId);
-  const studentsQuery = useCohortStudents(cohortId);
-  const metricsQuery = useCohortMetrics(cohortId);
+  const studentsQuery = useCohortStudents(cohort ? BATCH_ID : null);
+  const metricsQuery = useCohortMetrics(cohort ? BATCH_ID : null);
   const outreachLog = useOutreachLog();
   const mutations = useStudentMutations();
   const outreach = useOutreach(cohort?.name);
 
-  const [modal, setModal] = useState(null); // { type, student? }
+  const [modal, setModal] = useState(null); // { type, studentId? }
   const [drawerOpen, setDrawerOpen] = useState(false);
   const close = () => setModal(null);
 
   const students = useMemo(() => studentsQuery.data || [], [studentsQuery.data]);
   const atRisk = useMemo(() => students.filter((s) => s.atRisk && s.status === 'ACTIVE'), [students]);
   const pendingAlerts = (outreachLog.data || []).filter((l) => l.status === 'PENDING').length;
-  const cohortNames = Object.fromEntries(cohorts.map((c) => [c.id, c.name]));
-  // Keep the open detail view in sync after edits.
-  const selected = modal?.student ? students.find((s) => s.id === modal.student.id) || modal.student : null;
+  // The detail view always shows the latest saved version of the student.
+  const selected = modal?.studentId ? students.find((s) => s.id === modal.studentId) : null;
+  const openStudent = (s) => setModal({ type: 'detail', studentId: s.id });
 
-  if (cohortsQuery.isLoading) return <Loading label="Loading cohorts…" />;
-  if (cohortsQuery.error) {
+  if (cohortsQuery.isLoading) return <Loading label="Loading batch C101…" />;
+  if (cohortsQuery.error || !cohort) {
     return (
       <div className="container py-5">
-        <ErrorState error={cohortsQuery.error} onRetry={() => cohortsQuery.refetch()} title="Could not load cohort data" />
+        <ErrorState
+          error={cohortsQuery.error || { message: `Batch ${BATCH_ID} was not found in the data.` }}
+          onRetry={() => cohortsQuery.refetch()}
+          title="Could not load batch data"
+        />
         <button type="button" className="btn btn-link" onClick={() => logout()}>
           Back to login
         </button>
@@ -58,115 +59,111 @@ export default function Dashboard() {
     );
   }
 
-  const saveInline = (id, patch) =>
+  const saveStudent = (id, patch) =>
     mutations.update.mutateAsync({ id, patch }).then((s) => {
-      notify(`Updated ${s.name}.`);
+      notify(`Saved ${s.name}.`);
       return s;
     });
 
   return (
     <>
       <AppNavbar
-        cohorts={cohorts}
-        cohortId={cohortId}
-        onCohortChange={setCohortId}
         pendingAlerts={pendingAlerts}
         onOpenDrawer={() => setDrawerOpen(true)}
         onOpenRules={() => setModal({ type: 'rules' })}
+        onResetData={() => setModal({ type: 'reset' })}
       />
 
       <main className="container-fluid px-3 px-lg-4 py-4">
-        {cohorts.length === 0 ? (
-          <EmptyState icon="bi-collection" title="No cohorts available">
-            Your account ({user.email}) is not assigned to any cohort yet.
-          </EmptyState>
-        ) : (
-          <>
-            <div className="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
-              <div>
-                <h1 className="h4 mb-0">{cohort?.name}</h1>
-                <div className="text-body-secondary small">
-                  Cohort {cohort?.id}
-                  {cohort?.startDate ? ` · ${cohort.startDate}${cohort.endDate ? ` to ${cohort.endDate}` : ' onwards'}` : ''} · Signed in as{' '}
-                  {isLead ? 'Program Lead' : 'Mentor'}
-                </div>
-              </div>
+        <div className="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+          <div>
+            <h1 className="h4 mb-0">{cohort.name}</h1>
+            <div className="text-body-secondary small">
+              Batch {cohort.id}
+              {cohort.startDate ? ` · ${cohort.startDate}${cohort.endDate ? ` to ${cohort.endDate}` : ' onwards'}` : ''}
             </div>
+          </div>
+        </div>
 
-            {cohortsQuery.data?.warnings?.length > 0 && (
-              <div className="alert alert-warning small">
-                <strong>Some sample records were skipped as invalid:</strong> {cohortsQuery.data.warnings.join(' ')}
-              </div>
-            )}
+        {cohortsQuery.data?.warnings?.length > 0 && (
+          <div className="alert alert-warning small">
+            <strong>Some sample records were skipped as invalid:</strong> {cohortsQuery.data.warnings.join(' ')}
+          </div>
+        )}
 
-            {(studentsQuery.error || metricsQuery.error) && (
-              <ErrorState
-                error={studentsQuery.error || metricsQuery.error}
-                onRetry={() => {
-                  studentsQuery.refetch();
-                  metricsQuery.refetch();
-                }}
-                title="Could not load this cohort"
-              />
-            )}
+        {(studentsQuery.error || metricsQuery.error) && (
+          <ErrorState
+            error={studentsQuery.error || metricsQuery.error}
+            onRetry={() => {
+              studentsQuery.refetch();
+              metricsQuery.refetch();
+            }}
+            title="Could not load batch C101"
+          />
+        )}
 
-            {studentsQuery.isLoading || metricsQuery.isLoading ? (
-              <Loading label="Calculating cohort metrics…" />
-            ) : (
-              metricsQuery.data &&
-              studentsQuery.data && (
-                <div className="d-grid gap-4">
-                  <section aria-label="Key metrics">
-                    <SummaryCards metrics={metricsQuery.data} thresholds={thresholds} />
-                  </section>
-                  <section aria-label="Charts">
-                    <ChartsPanel metrics={metricsQuery.data} thresholds={thresholds} />
-                  </section>
-                  <section aria-label="Leaderboards">
-                    <Leaderboards students={students} outreach={outreach} onSelect={(s) => setModal({ type: 'detail', student: s })} />
-                  </section>
-                  <section aria-label="Learner directory">
-                    <LearnerDirectory
-                      key={cohort.id}
-                      cohort={cohort}
-                      students={students}
-                      thresholds={thresholds}
-                      isLead={isLead}
-                      outreach={outreach}
-                      onView={(s) => setModal({ type: 'detail', student: s })}
-                      onAdd={() => setModal({ type: 'add' })}
-                      onImport={() => setModal({ type: 'import' })}
-                      onDelete={(s) => setModal({ type: 'delete', student: s })}
-                      onSave={saveInline}
-                      onNotifyAll={() => setModal({ type: 'notify' })}
-                    />
-                  </section>
-                  {isLead && (
-                    <section aria-label="Cohort comparison">
-                      <CohortComparison cohorts={cohorts} thresholds={thresholds} currentId={cohortId} onSelect={setCohortId} />
-                    </section>
-                  )}
-                </div>
-              )
-            )}
-          </>
+        {studentsQuery.isLoading || metricsQuery.isLoading ? (
+          <Loading label="Calculating batch metrics…" />
+        ) : (
+          metricsQuery.data &&
+          studentsQuery.data && (
+            <div className="d-grid gap-4">
+              <section aria-label="Key metrics" className="fade-in-up">
+                <SummaryCards metrics={metricsQuery.data} thresholds={thresholds} />
+              </section>
+              <section aria-label="Overall batch performance" className="fade-in-up">
+                <PerformancePanel students={students} onSelectStudent={openStudent} />
+              </section>
+              <section aria-label="Attendance and standing charts" className="fade-in-up">
+                <ChartsPanel metrics={metricsQuery.data} thresholds={thresholds} />
+              </section>
+              <section aria-label="Learner directory" className="fade-in-up">
+                <LearnerDirectory
+                  cohort={cohort}
+                  students={students}
+                  thresholds={thresholds}
+                  isLead
+                  outreach={outreach}
+                  onView={openStudent}
+                  onAdd={() => setModal({ type: 'add' })}
+                  onImport={() => setModal({ type: 'import' })}
+                  onDelete={(s) => setModal({ type: 'delete', student: s })}
+                  onSave={saveStudent}
+                  onNotifyAll={() => setModal({ type: 'notify' })}
+                />
+              </section>
+            </div>
+          )
         )}
       </main>
 
-      <OutreachDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} cohortNames={cohortNames} />
+      <OutreachDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} cohortNames={{ [cohort.id]: cohort.name }} />
 
       {modal?.type === 'rules' && <MetricDictionaryModal thresholds={thresholds} onClose={close} />}
       {modal?.type === 'detail' && selected && (
-        <StudentDetailModal student={selected} thresholds={thresholds} outreach={outreach} onClose={close} />
+        <StudentDetailModal
+          student={selected}
+          students={students}
+          thresholds={thresholds}
+          outreach={outreach}
+          onSave={(patch) =>
+            saveStudent(selected.id, patch).then((s) => {
+              // Follow the student if their ID was changed.
+              setModal({ type: 'detail', studentId: s.id });
+              return s;
+            })
+          }
+          onClose={close}
+        />
       )}
-      {modal?.type === 'add' && cohort && (
+      {modal?.type === 'add' && (
         <StudentFormModal
           cohort={cohort}
           onClose={close}
           onSubmit={(data) => mutations.create.mutateAsync(data).then((s) => notify(`Enrolled ${s.name}.`))}
         />
       )}
-      {modal?.type === 'import' && cohort && (
+      {modal?.type === 'import' && (
         <ImportModal
           cohort={cohort}
           onClose={close}
@@ -187,6 +184,21 @@ export default function Dashboard() {
         >
           This permanently removes <strong>{modal.student.name}</strong> ({modal.student.id}) and their attendance and submission records.
           Outreach log entries are kept.
+        </ConfirmModal>
+      )}
+      {modal?.type === 'reset' && (
+        <ConfirmModal
+          title="Reset to the original sample data?"
+          confirmLabel="Reset data"
+          onClose={close}
+          onConfirm={async () => {
+            await source.reset();
+            await queryClient.resetQueries();
+            notify('Data reset to the original sample.');
+          }}
+        >
+          This removes every edit, new student, import and outreach log entry saved in this browser, and reloads batch C101 from
+          the sample file.
         </ConfirmModal>
       )}
       {modal?.type === 'notify' && (

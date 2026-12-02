@@ -4,20 +4,21 @@ All metrics are calculated by one shared module, `src/utils/metrics.js`, which t
 
 | Metric | Formula / definition | Missing or edge data | Used for |
 |---|---|---|---|
-| Total students | Count of **active** students in the selected cohort | Inactive students are listed but not counted | Cohort size card |
+| Total students | Count of **active** students in batch C101 | Inactive students are listed but not counted | Cohort size card |
 | Attendance % (student) | `present ÷ eligible × 100`, where eligible = present + absent | Excused sessions are removed from the denominator. Duplicate records for the same day count once and are reported. No eligible sessions → `null` (shown as N/A) | Directory, risk rule |
 | Average attendance (cohort) | Mean of valid student attendance percentages | Students with missing attendance are excluded and the excluded count is shown on the card | Attendance card, benchmark bar (75%) |
 | Submission completion (student) | `completed ÷ expected × 100`. Completed = submitted + late | Late is counted as completed but shown separately. No expected assignments → N/A | Directory, risk rule |
 | Submission completion (cohort) | `Σ completed ÷ Σ expected × 100` (pooled ratio) | Not an average of student percentages. Students with no expected assignments are excluded | Submission card |
-| Evaluation score | Out of 100, entered by a Program Lead | Missing → N/A, excluded from the average | Evaluation card, leaderboard |
-| Viva score | Out of 20, entered by a Program Lead | Missing → N/A, excluded from the average | Evaluation card, leaderboard |
-| Combined score | Mean of `evaluation %` and `viva ÷ 20 × 100` | If only one score exists it is used alone | Top performers ranking |
-| At-risk flag | Attendance **< 75%** OR submission completion **< 60%** | Missing data is never treated as 0%. A student with no data in either metric is "No data", not at risk | At-risk card, badges, priority list |
-| At-risk reasons | Every triggered rule, e.g. "Attendance below 75%" | A student meeting both conditions has one entry with both reasons | Detail view, CSV, priority list |
+| Evaluation score | Out of 100, entered by a Program Lead | Missing → N/A, excluded from the average | Evaluation card, performance graphs |
+| Viva score | Out of 20, entered by a Program Lead | Missing → N/A, excluded from the average | Evaluation card, performance graphs |
+| Combined score | Mean of `evaluation %` and `viva ÷ 20 × 100` | If only one score exists it is used alone | CSV report column |
+| At-risk flag | Attendance **< 75%** OR submission completion **< 60%** | Missing data is never treated as 0%. A student with no data in either metric is "No data", not at risk | At-risk card, badges, directory filter |
+| At-risk reasons | Every triggered rule, e.g. "Attendance below 75%" | A student meeting both conditions has one entry with both reasons | Detail view, CSV |
 | Standing ratio | On-track ÷ (on-track + at-risk), and at-risk ÷ the same | "No data" students are left out of the ratio | Donut chart |
 | Attendance spread | Brackets `< 65%`, `65–74%`, `75–84%`, `85%+` (upper bound exclusive: 74.9 is in 65–74) | Missing attendance is not bucketed | Bar chart |
-| Top performers | Top 3 by combined score; ties → higher attendance, then name | Students without scores are skipped | Leaderboard |
-| Priority attention | At-risk students sorted by lowest attendance, then lowest submission % | Unknown attendance sorts last | Leaderboard with guardian call button |
+| Evaluation / viva statistics | Average, median, min and max of recorded marks for active students | Students without a mark are skipped and the count of students with marks is shown | Combined and detailed performance graphs |
+| Score bands | Mark as a % of the maximum: `80% and above`, `60–79%`, `below 60%` (upper bound exclusive) | Missing marks are not banded | Detailed evaluation and viva graphs |
+| Student performance graph | The student's evaluation ÷ 100 and viva ÷ 20 as %, next to the batch averages | A missing mark shows as no bar | Student details |
 
 ## Rounding
 

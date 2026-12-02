@@ -3,21 +3,24 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import { useQueryClient } from '@tanstack/react-query';
 import { API_URL, createApiClient } from '../api/apiClient.js';
 import { createApiSource } from '../api/apiSource.js';
-import { DEMO_USERS, clearDemoStore, createDemoSource } from '../api/demoSource.js';
+import { createDemoSource, verifyDemoLogin } from '../api/demoSource.js';
 
-// The app runs in one of two modes:
-//  - demo: VITE_API_URL is empty. Sample JSON + predefined demo roles
-//          (no real authentication: documented demo limitation).
-//  - api:  VITE_API_URL is set. Real JWT login against the Express API.
+// Both modes use the same ID + password login page:
+//  - demo: VITE_API_URL is empty. Credentials are checked in the browser
+//          against a hashed password; data comes from samplecohort.json.
+//  - api:  VITE_API_URL is set. The Express API checks the password (bcrypt)
+//          and returns a JWT that every request must carry.
 export const APP_MODE = API_URL ? 'api' : 'demo';
 
 const SESSION_KEY = 'chd-session';
+const SESSION_HOURS = 8; // sign in again after 8 hours
 const AuthContext = createContext(null);
 
 function readSession() {
   try {
     const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
-    return s && s.mode === APP_MODE ? s : null;
+    if (!s || s.mode !== APP_MODE || !s.expiresAt || Date.now() > s.expiresAt) return null;
+    return s;
   } catch {
     return null;
   }
@@ -38,31 +41,33 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // Logout clears the session and every cached query. Saved student data
+  // is kept, so edits are still there after signing back in.
   const logout = useCallback(
     (message = null) => {
       persist(null);
-      clearDemoStore(); // PRD: clear demo data and auth state on logout
       queryClient.clear();
       setNotice(message);
     },
     [queryClient],
   );
 
-  const loginDemo = useCallback((role, datasetKey) => {
+  const login = useCallback(async (loginId, password) => {
     setNotice(null);
-    persist({ mode: 'demo', user: DEMO_USERS[role], datasetKey });
-  }, []);
-
-  const loginApi = useCallback(async (email, password) => {
-    setNotice(null);
+    const expiresAt = Date.now() + SESSION_HOURS * 3600 * 1000;
+    if (APP_MODE === 'demo') {
+      const user = await verifyDemoLogin(loginId, password);
+      persist({ mode: 'demo', user, expiresAt });
+      return;
+    }
     const { request } = createApiClient({});
-    const { token, user } = await request('/api/auth/login', { method: 'POST', body: { email, password } });
-    persist({ mode: 'api', token, user });
+    const { token, user } = await request('/api/auth/login', { method: 'POST', body: { loginId, password } });
+    persist({ mode: 'api', token, user, expiresAt });
   }, []);
 
   const source = useMemo(() => {
     if (!session) return null;
-    if (session.mode === 'demo') return createDemoSource({ user: session.user, datasetKey: session.datasetKey });
+    if (session.mode === 'demo') return createDemoSource({ user: session.user });
     return createApiSource({ token: session.token, onUnauthorized: () => logout('Your session has expired. Please log in again.') });
   }, [session, logout]);
 
@@ -70,15 +75,14 @@ export function AuthProvider({ children }) {
     () => ({
       mode: APP_MODE,
       user: session?.user || null,
-      isLead: session?.user?.role === 'PROGRAM_LEAD',
+      isLead: Boolean(session?.user),
       source,
-      sessionKey: session ? `${session.mode}:${session.user.id}:${session.datasetKey || ''}` : 'anon',
+      sessionKey: session ? `${session.mode}:${session.user.id}` : 'anon',
       notice,
-      loginDemo,
-      loginApi,
+      login,
       logout,
     }),
-    [session, source, notice, loginDemo, loginApi, logout],
+    [session, source, notice, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

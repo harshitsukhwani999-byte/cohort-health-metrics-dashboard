@@ -1,34 +1,10 @@
-import { useMemo } from 'react';
 import { Chart as ChartJS, ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import ErrorBoundary from './ErrorBoundary.jsx';
-import { useTheme } from '../context/ThemeContext.jsx';
+import { useChartColors } from '../hooks/useChartColors.js';
 import { fmtPct } from '../utils/format.js';
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
-
-function cssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
-// Reads theme colours after the theme attribute changes.
-function useChartColors() {
-  const { theme } = useTheme();
-  return useMemo(
-    () => ({
-      ok: cssVar('--chd-ok'),
-      risk: cssVar('--chd-risk'),
-      warn: cssVar('--chd-warn'),
-      text: cssVar('--bs-body-color'),
-      muted: cssVar('--bs-secondary-color'),
-      grid: cssVar('--bs-border-color-translucent'),
-      surface: cssVar('--bs-body-bg'),
-    }),
-    // theme is the trigger: the CSS variables change when it does.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [theme],
-  );
-}
 
 // Accessible table fallback (also used if the chart library fails).
 function BucketTable({ metrics }) {

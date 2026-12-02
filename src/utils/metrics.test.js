@@ -6,8 +6,10 @@ import {
   computeCohortMetrics,
   evaluateRisk,
   combinedScore,
-  topPerformers,
-  priorityAttention,
+  performanceSeries,
+  scoreStats,
+  scoreBands,
+  batchPerformance,
   validateDataset,
 } from './index.js';
 
@@ -142,12 +144,13 @@ describe('Rules 4 and 5: cohort aggregates', () => {
   });
 });
 
-describe('leaderboards', () => {
+describe('evaluation and viva performance', () => {
   const list = [
-    { id: 'A', name: 'A', evaluationScore: 90, vivaScore: 18, attendancePercentage: 70, totalAssignments: 10, submittedAssignments: 9 },
-    { id: 'B', name: 'B', evaluationScore: 80, vivaScore: 20, attendancePercentage: 60, totalAssignments: 10, submittedAssignments: 9 },
-    { id: 'C', name: 'C', evaluationScore: 50, vivaScore: 10, attendancePercentage: 90, totalAssignments: 10, submittedAssignments: 3 },
-    { id: 'D', name: 'D', evaluationScore: 99, vivaScore: 19, attendancePercentage: 95, totalAssignments: 10, submittedAssignments: 10 },
+    { id: 'STU-010', name: 'C', evaluationScore: 50, vivaScore: 10 },
+    { id: 'STU-002', name: 'A', evaluationScore: 90, vivaScore: 18 },
+    { id: 'STU-003', name: 'B', evaluationScore: 70, vivaScore: null },
+    { id: 'STU-004', name: 'D', evaluationScore: null, vivaScore: null },
+    { id: 'STU-005', name: 'E', evaluationScore: 99, vivaScore: 20, status: 'INACTIVE' },
   ].map((s) => computeStudentMetrics(s));
 
   test('combined score averages evaluation % and viva %', () => {
@@ -156,12 +159,24 @@ describe('leaderboards', () => {
     expect(combinedScore(null, null)).toBeNull();
   });
 
-  test('top performers by combined score', () => {
-    // A and B tie on 90%; A wins the tie-break on higher attendance.
-    expect(topPerformers(list).map((s) => s.id)).toEqual(['D', 'A', 'B']);
+  test('series uses active students with a mark, in natural ID order', () => {
+    expect(performanceSeries(list).map((s) => s.id)).toEqual(['STU-002', 'STU-003', 'STU-010']);
   });
 
-  test('priority attention lists at-risk students by lowest attendance', () => {
-    expect(priorityAttention(list).map((s) => s.id)).toEqual(['B', 'A', 'C']);
+  test('stats skip missing marks instead of counting them as 0', () => {
+    expect(scoreStats([90, 70, 50, null])).toEqual({ count: 3, average: 70, median: 70, min: 50, max: 90 });
+    expect(scoreStats([18, 10])).toMatchObject({ average: 14, median: 14 });
+    expect(scoreStats([]).average).toBeNull();
+  });
+
+  test('bands group evaluation (/100) and viva (/20) by percentage', () => {
+    expect(scoreBands([90, 70, 50], 100).map((b) => b.count)).toEqual([1, 1, 1]);
+    expect(scoreBands([16, 15.9, 12, 11.9], 20).map((b) => b.count)).toEqual([1, 2, 1]);
+  });
+
+  test('batch performance summary', () => {
+    const b = batchPerformance(list);
+    expect(b.evaluation).toMatchObject({ count: 3, average: 70, outOf: 100 });
+    expect(b.viva).toMatchObject({ count: 2, average: 14, outOf: 20 });
   });
 });

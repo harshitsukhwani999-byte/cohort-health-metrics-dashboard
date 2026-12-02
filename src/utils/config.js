@@ -35,3 +35,6 @@ export const STANDING = Object.freeze({
 });
 
 export const PAGE_SIZE = 15;
+
+// The dashboard manages a single batch.
+export const BATCH_ID = 'C101';

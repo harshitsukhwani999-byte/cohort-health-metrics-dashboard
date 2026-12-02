@@ -5,7 +5,7 @@ import { requireRole } from '../middleware/auth.js';
 import { loadCohortForUser, loadStudentForUser } from './helpers.js';
 
 const EDITABLE = [
-  'name', 'email', 'phone', 'guardianName', 'guardianPhone', 'guardianEmail', 'cohortId', 'status',
+  'id', 'name', 'email', 'phone', 'guardianName', 'guardianPhone', 'guardianEmail', 'cohortId', 'status',
   'attendancePercentage', 'totalAssignments', 'submittedAssignments', 'lateAssignments', 'evaluationScore', 'vivaScore',
 ];
 
@@ -75,6 +75,10 @@ export function studentsRouter({ repo, config }) {
       if (!valid) throw badRequest('INVALID_STUDENT', 'Please fix the highlighted fields.', errors);
       if (value.cohortId !== existing.cohortId) {
         await loadCohortForUser(repo, req.user, value.cohortId);
+      }
+      // A new student ID must not clash with another student.
+      if (value.id !== existing.id && (await repo.getStudent(value.id))) {
+        throw badRequest('DUPLICATE_STUDENT_ID', `Student ID ${value.id} already exists.`);
       }
       const changes = {};
       for (const key of Object.keys(patch)) changes[key] = value[key];

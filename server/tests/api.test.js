@@ -18,12 +18,12 @@ function setup(dataset = demo, opts = {}) {
   return { repo, app: createApp({ repo, config }) };
 }
 
-async function login(app, email, password) {
-  const res = await request(app).post('/api/auth/login').send({ email, password });
+async function login(app, loginId, password) {
+  const res = await request(app).post('/api/auth/login').send({ loginId, password });
   return res.body.token;
 }
 
-describe('health and auth', () => {
+describe('health and login', () => {
   const { app } = setup();
 
   test('GET /api/health', async () => {
@@ -32,36 +32,58 @@ describe('health and auth', () => {
     expect(res.body.status).toBe('ok');
   });
 
-  test('login succeeds and never returns the password hash', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: 'lead@example.com', password: 'Lead@123' });
+  test('login with ID and password, never returning the password hash', async () => {
+    const res = await request(app).post('/api/auth/login').send({ loginId: 'admin', password: 'Admin@123' });
     expect(res.status).toBe(200);
     expect(res.body.token).toBeTruthy();
-    expect(res.body.user.role).toBe('PROGRAM_LEAD');
+    expect(res.body.user.loginId).toBe('admin');
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash/);
   });
 
-  test('wrong password gives 401 with the standard error shape', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: 'lead@example.com', password: 'nope' });
-    expect(res.status).toBe(401);
-    expect(res.body).toEqual({ error: { code: 'INVALID_CREDENTIALS', message: 'Incorrect email or password.' } });
+  test('wrong password or unknown ID gives 401 with the standard error shape', async () => {
+    const wrong = await request(app).post('/api/auth/login').send({ loginId: 'admin', password: 'nope' });
+    expect(wrong.status).toBe(401);
+    expect(wrong.body).toEqual({ error: { code: 'INVALID_CREDENTIALS', message: 'Incorrect ID or password.' } });
+    const unknown = await request(app).post('/api/auth/login').send({ loginId: 'someone', password: 'Admin@123' });
+    expect(unknown.status).toBe(401);
   });
 
-  test('protected endpoints need a token', async () => {
-    expect((await request(app).get('/api/cohorts')).status).toBe(401);
+  test('missing ID or password gives 400', async () => {
+    expect((await request(app).post('/api/auth/login').send({ password: 'x' })).status).toBe(400);
+  });
+
+  test.each([
+    ['get', '/api/cohorts'],
+    ['get', '/api/cohorts/C101/metrics'],
+    ['get', '/api/cohorts/C101/students'],
+    ['get', '/api/cohorts/C101/export'],
+    ['get', '/api/students/STU-001'],
+    ['patch', '/api/students/STU-001'],
+    ['delete', '/api/students/STU-001'],
+    ['get', '/api/outreach'],
+  ])('%s %s without logging in gives 401', async (method, url) => {
+    const res = await request(app)[method](url);
+    expect(res.status).toBe(401);
   });
 
   test('expired token is reported as TOKEN_EXPIRED', async () => {
-    const token = jwt.sign({ sub: 'x', role: 'MENTOR' }, config.jwtSecret, { expiresIn: -10 });
+    const token = jwt.sign({ sub: 'x', role: 'PROGRAM_LEAD' }, config.jwtSecret, { expiresIn: -10 });
     const res = await request(app).get('/api/cohorts').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('TOKEN_EXPIRED');
+  });
+
+  test('a forged token is rejected', async () => {
+    const token = jwt.sign({ sub: 'x', role: 'PROGRAM_LEAD' }, 'not-the-secret');
+    const res = await request(app).get('/api/cohorts').set('Authorization', `Bearer ${token}`);
+    expect(res.body.error.code).toBe('INVALID_TOKEN');
   });
 });
 
 describe('metrics from the database layer match the PRD sample', () => {
   test('GET /api/cohorts/C101/metrics returns 3 / 79 / 70 / 1', async () => {
     const { app } = setup(prdSample, { withRecords: false });
-    const token = await login(app, 'lead@example.com', 'Lead@123');
+    const token = await login(app, 'admin', 'Admin@123');
     const res = await request(app).get('/api/cohorts/C101/metrics').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ cohortId: 'C101', totalStudents: 3, averageAttendance: 79, submissionCompletion: 70, atRiskCount: 1 });
@@ -70,67 +92,41 @@ describe('metrics from the database layer match the PRD sample', () => {
   test('records-based metrics equal the summary values of the demo data', async () => {
     const withRecords = setup(demo, { withRecords: true }).app;
     const summaryOnly = setup(demo, { withRecords: false }).app;
-    const a = await login(withRecords, 'lead@example.com', 'Lead@123');
-    const b = await login(summaryOnly, 'lead@example.com', 'Lead@123');
+    const a = await login(withRecords, 'admin', 'Admin@123');
+    const b = await login(summaryOnly, 'admin', 'Admin@123');
     const r1 = await request(withRecords).get('/api/cohorts/C101/metrics').set('Authorization', `Bearer ${a}`);
     const r2 = await request(summaryOnly).get('/api/cohorts/C101/metrics').set('Authorization', `Bearer ${b}`);
+    expect(r1.status).toBe(200);
+    expect(r1.body.totalStudents).toBe(75);
     expect(r1.body).toEqual(r2.body);
   });
 });
 
-describe('role isolation', () => {
+describe('single batch C101', () => {
   const { app } = setup();
-  let mentor;
-  let lead;
+  let auth;
   beforeAll(async () => {
-    mentor = await login(app, 'mentor@example.com', 'Mentor@123');
-    lead = await login(app, 'lead@example.com', 'Lead@123');
+    auth = { Authorization: `Bearer ${await login(app, 'admin', 'Admin@123')}` };
   });
 
-  test('mentor only sees assigned cohorts', async () => {
-    const res = await request(app).get('/api/cohorts').set('Authorization', `Bearer ${mentor}`);
+  test('only batch C101 exists, with all 75 learners', async () => {
+    const res = await request(app).get('/api/cohorts').set(auth);
     expect(res.body.cohorts.map((c) => c.id)).toEqual(['C101']);
-  });
-
-  test('program lead sees all permitted cohorts', async () => {
-    const res = await request(app).get('/api/cohorts').set('Authorization', `Bearer ${lead}`);
-    expect(res.body.cohorts.map((c) => c.id)).toEqual(['C101', 'C102']);
-  });
-
-  test.each([
-    '/api/cohorts/C102/metrics',
-    '/api/cohorts/C102/students',
-    '/api/cohorts/C102/export',
-    '/api/students/STU-060',
-    '/api/students/STU-060/attendance',
-    '/api/students/STU-060/submissions',
-    '/api/outreach?cohortId=C102',
-  ])('mentor gets 403 for %s', async (url) => {
-    const res = await request(app).get(url).set('Authorization', `Bearer ${mentor}`);
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('FORBIDDEN');
-  });
-
-  test('mentors cannot create, edit or delete students', async () => {
-    const auth = { Authorization: `Bearer ${mentor}` };
-    expect((await request(app).post('/api/students').set(auth).send({ id: 'S900', name: 'X', cohortId: 'C101' })).status).toBe(403);
-    expect((await request(app).patch('/api/students/STU-001').set(auth).send({ vivaScore: 1 })).status).toBe(403);
-    expect((await request(app).delete('/api/students/STU-001').set(auth)).status).toBe(403);
+    expect(res.body.cohorts[0].metrics.totalStudents).toBe(75);
   });
 
   test('invalid and unknown IDs give 400 and 404', async () => {
-    const auth = { Authorization: `Bearer ${lead}` };
     expect((await request(app).get('/api/cohorts/bad%20id!/metrics').set(auth)).body.error.code).toBe('INVALID_COHORT_ID');
-    expect((await request(app).get('/api/cohorts/C999/metrics').set(auth)).status).toBe(404);
+    expect((await request(app).get('/api/cohorts/C102/metrics').set(auth)).status).toBe(404);
     expect((await request(app).get('/api/students/S999').set(auth)).status).toBe(404);
   });
 });
 
-describe('student CRUD, import, export and outreach (program lead)', () => {
+describe('student CRUD, import, export and outreach', () => {
   const { app } = setup();
   let auth;
   beforeAll(async () => {
-    auth = { Authorization: `Bearer ${await login(app, 'lead@example.com', 'Lead@123')}` };
+    auth = { Authorization: `Bearer ${await login(app, 'admin', 'Admin@123')}` };
   });
 
   test('create, validate, update and delete a student', async () => {
@@ -161,12 +157,35 @@ describe('student CRUD, import, export and outreach (program lead)', () => {
 
   test('import validates rows and reports skipped ones', async () => {
     const res = await request(app)
-      .post('/api/cohorts/C102/import')
+      .post('/api/cohorts/C101/import')
       .set(auth)
-      .send({ students: [{ id: 'S950', name: 'Imported', attendancePercentage: '81' }, { id: 'S951', name: '', attendancePercentage: 50 }, { id: 'STU-001', name: 'Moved?' }] });
+      .send({ students: [{ id: 'S950', name: 'Imported', attendancePercentage: '81' }, { id: 'S951', name: '', attendancePercentage: 50 }] });
     expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ created: 1, updated: 0, skipped: 2 });
-    expect(res.body.errors.length).toBe(2);
+    expect(res.body).toMatchObject({ created: 1, updated: 0, skipped: 1 });
+    expect(res.body.errors.length).toBe(1);
+  });
+
+  test('edit details: change ID, name, email and marks; records follow the new ID', async () => {
+    const before = await request(app).get('/api/students/STU-002/attendance').set(auth);
+    const res = await request(app)
+      .patch('/api/students/STU-002')
+      .set(auth)
+      .send({ id: 'STU-102', name: 'Renamed Learner', email: 'renamed@example.com', evaluationScore: 91, vivaScore: 18.5 });
+    expect(res.status).toBe(200);
+    expect(res.body.student).toMatchObject({ id: 'STU-102', name: 'Renamed Learner', evaluationScore: 91, vivaScore: 18.5 });
+    expect((await request(app).get('/api/students/STU-002').set(auth)).status).toBe(404);
+    const after = await request(app).get('/api/students/STU-102/attendance').set(auth);
+    expect(after.body.records.length).toBe(before.body.records.length);
+  });
+
+  test('edit details: rejects out-of-range marks and duplicate IDs', async () => {
+    const viva = await request(app).patch('/api/students/STU-003').set(auth).send({ vivaScore: 21 });
+    expect(viva.status).toBe(400);
+    expect(viva.body.error.details).toContain('Viva score must be between 0 and 20.');
+    const evalRes = await request(app).patch('/api/students/STU-003').set(auth).send({ evaluationScore: -1 });
+    expect(evalRes.status).toBe(400);
+    const dup = await request(app).patch('/api/students/STU-003').set(auth).send({ id: 'STU-004' });
+    expect(dup.body.error.code).toBe('DUPLICATE_STUDENT_ID');
   });
 
   test('student list filters and export returns CSV', async () => {

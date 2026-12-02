@@ -47,6 +47,7 @@ async function main() {
   for (const u of DEMO_USERS) {
     await prisma.user.create({
       data: {
+        loginId: u.loginId,
         name: u.name,
         email: u.email,
         role: u.role,

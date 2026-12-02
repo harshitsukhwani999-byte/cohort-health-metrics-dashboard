@@ -35,7 +35,7 @@ export default function SummaryCards({ metrics, thresholds }) {
   return (
     <div className="row g-3">
       <div className="col-6 col-xl">
-        <Kpi icon="bi-people-fill" tone="primary" label="Total cohort size" value={m.totalStudents}>
+        <Kpi icon="bi-people-fill" tone="primary" label="Total batch size" value={m.totalStudents}>
           Active learners{m.inactiveStudents ? ` · ${m.inactiveStudents} inactive not counted` : ''}
         </Kpi>
       </div>

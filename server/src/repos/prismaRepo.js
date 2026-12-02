@@ -9,6 +9,7 @@ const STUDENT_COLUMNS = [
 
 function pickStudent(data) {
   const out = {};
+  if (data.id !== undefined) out.id = data.id; // ID changes cascade to records
   for (const key of STUDENT_COLUMNS) if (data[key] !== undefined) out[key] = data[key];
   return out;
 }
@@ -47,8 +48,14 @@ export function createPrismaRepo(prisma = new PrismaClient()) {
       await prisma.$queryRaw`SELECT 1`;
       return true;
     },
-    async findUserByEmail(email) {
-      return mapUser(await prisma.user.findUnique({ where: { email: String(email).toLowerCase() }, include: { cohorts: true } }));
+    async findUserByLogin(login) {
+      const key = String(login).trim();
+      return mapUser(
+        await prisma.user.findFirst({
+          where: { OR: [{ loginId: { equals: key, mode: 'insensitive' } }, { email: key.toLowerCase() }] },
+          include: { cohorts: true },
+        }),
+      );
     },
     async getUserById(id) {
       return mapUser(await prisma.user.findUnique({ where: { id }, include: { cohorts: true } }));
@@ -75,7 +82,7 @@ export function createPrismaRepo(prisma = new PrismaClient()) {
       return rows.map((r) => ({ ...r, submittedAt: iso(r.submittedAt) }));
     },
     async createStudent(data) {
-      return mapStudent(await prisma.student.create({ data: { id: data.id, ...pickStudent(data) }, include: includeRecords }));
+      return mapStudent(await prisma.student.create({ data: pickStudent(data), include: includeRecords }));
     },
     async updateStudent(id, data) {
       return mapStudent(await prisma.student.update({ where: { id }, data: pickStudent(data), include: includeRecords }));
@@ -89,7 +96,7 @@ export function createPrismaRepo(prisma = new PrismaClient()) {
       );
       await prisma.$transaction(
         students.map((s) =>
-          prisma.student.upsert({ where: { id: s.id }, create: { id: s.id, ...pickStudent(s) }, update: pickStudent(s) }),
+          prisma.student.upsert({ where: { id: s.id }, create: pickStudent(s), update: pickStudent(s) }),
         ),
       );
       const updated = students.filter((s) => existing.has(s.id)).length;

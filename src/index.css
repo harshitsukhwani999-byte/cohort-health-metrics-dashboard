@@ -5,12 +5,18 @@
   --chd-risk: #dc3545;
   --chd-warn: #fd7e14;
   --chd-accent: #4f46e5;
+  --chd-eval: #4f46e5; /* evaluation series */
+  --chd-viva: #0d9488; /* viva series */
+  --chd-neutral: #94a3b8;
 }
 [data-bs-theme='dark'] {
   --chd-ok: #3fb67a;
   --chd-risk: #f0626f;
   --chd-warn: #ff9b45;
   --chd-accent: #8b85ff;
+  --chd-eval: #8b85ff;
+  --chd-viva: #2dd4bf;
+  --chd-neutral: #64748b;
 }
 
 body {

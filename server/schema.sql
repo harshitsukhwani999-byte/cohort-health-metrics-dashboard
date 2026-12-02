@@ -5,14 +5,15 @@
 -- This file is kept for reference, for the SQL learning goal, and for anyone
 -- who wants to create the tables by hand:  psql -d cohort_health -f schema.sql
 --
--- Tables: User, Cohort, CohortAccess (which users see which cohorts), Student,
+-- Tables: User (staff accounts with login ID), Cohort (batch C101),
+-- CohortAccess (which accounts see which batch), Student,
 -- Attendance (one row per student per day), Submission (one row per student
 -- per assignment), OutreachLog (calls / WhatsApp / emails opened by staff).
 -- Metrics are NOT stored: they are calculated from these rows by
 -- src/utils/metrics.js so every screen uses the same formulas.
 
 -- CreateEnum
-CREATE TYPE "Role" AS ENUM ('MENTOR', 'PROGRAM_LEAD');
+CREATE TYPE "Role" AS ENUM ('PROGRAM_LEAD');
 
 -- CreateEnum
 CREATE TYPE "StudentStatus" AS ENUM ('ACTIVE', 'INACTIVE');
@@ -32,6 +33,7 @@ CREATE TYPE "OutreachStatus" AS ENUM ('PENDING', 'ANSWERED');
 -- CreateTable
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
+    "loginId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "email" TEXT NOT NULL,
     "passwordHash" TEXT NOT NULL,
@@ -124,6 +126,9 @@ CREATE TABLE "OutreachLog" (
 );
 
 -- CreateIndex
+CREATE UNIQUE INDEX "User_loginId_key" ON "User"("loginId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
 
 -- CreateIndex
@@ -176,7 +181,6 @@ ALTER TABLE "OutreachLog" ADD CONSTRAINT "OutreachLog_studentId_fkey" FOREIGN KE
 
 -- AddForeignKey
 ALTER TABLE "OutreachLog" ADD CONSTRAINT "OutreachLog_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
 
 -- Example query: at-risk check straight from raw records (the API uses the
 -- shared JavaScript functions, this is only to show the same rule in SQL).

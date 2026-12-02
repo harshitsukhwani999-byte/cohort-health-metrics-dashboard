@@ -4,7 +4,7 @@ import { asyncHandler, badRequest, unauthorized } from '../lib/errors.js';
 import { signToken } from '../lib/tokens.js';
 import { publicUser } from '../lib/access.js';
 
-// A fixed hash so unknown emails take the same time as wrong passwords.
+// A fixed hash so unknown IDs take the same time as wrong passwords.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 8);
 
 export function authRouter({ repo, config, authenticate }) {
@@ -13,13 +13,15 @@ export function authRouter({ repo, config, authenticate }) {
   router.post(
     '/login',
     asyncHandler(async (req, res) => {
-      const { email, password } = req.body || {};
-      if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-        throw badRequest('INVALID_CREDENTIALS_FORMAT', 'Email and password are required.');
+      // "loginId" is the staff ID; the account email is accepted as well.
+      const { loginId, email, password } = req.body || {};
+      const id = typeof loginId === 'string' ? loginId : email;
+      if (typeof id !== 'string' || typeof password !== 'string' || !id.trim() || !password) {
+        throw badRequest('INVALID_CREDENTIALS_FORMAT', 'ID and password are required.');
       }
-      const user = await repo.findUserByEmail(email.trim());
+      const user = await repo.findUserByLogin(id.trim());
       const ok = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
-      if (!user || !ok) throw unauthorized('INVALID_CREDENTIALS', 'Incorrect email or password.');
+      if (!user || !ok) throw unauthorized('INVALID_CREDENTIALS', 'Incorrect ID or password.');
       const token = signToken(user, { secret: config.jwtSecret, expiresIn: config.jwtExpiresIn });
       res.json({ token, user: publicUser(user) });
     }),

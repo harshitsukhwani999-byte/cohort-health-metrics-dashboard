@@ -15,6 +15,7 @@ export function createMemoryRepo({ dataset, users = DEMO_USERS, withRecords = tr
   for (const u of users) {
     state.users.push({
       id: u.id || randomUUID(),
+      loginId: u.loginId,
       name: u.name,
       email: u.email.toLowerCase(),
       passwordHash: u.passwordHash || bcrypt.hashSync(u.password, 8),
@@ -49,8 +50,9 @@ export function createMemoryRepo({ dataset, users = DEMO_USERS, withRecords = tr
     async ping() {
       return true;
     },
-    async findUserByEmail(email) {
-      return clone(state.users.find((u) => u.email === String(email).toLowerCase()) || null);
+    async findUserByLogin(login) {
+      const key = String(login).toLowerCase();
+      return clone(state.users.find((u) => u.loginId.toLowerCase() === key || u.email === key) || null);
     },
     async getUserById(id) {
       return clone(state.users.find((u) => u.id === id) || null);
@@ -81,6 +83,16 @@ export function createMemoryRepo({ dataset, users = DEMO_USERS, withRecords = tr
     async updateStudent(id, data) {
       const s = state.students.find((x) => x.id === id);
       Object.assign(s, data);
+      if (data.id && data.id !== id) {
+        // Student ID changed: move the student's records and log entries too.
+        for (const map of [state.attendance, state.submissions]) {
+          if (map.has(id)) {
+            map.set(data.id, map.get(id).map((r) => ({ ...r, studentId: data.id })));
+            map.delete(id);
+          }
+        }
+        for (const log of state.outreach) if (log.studentId === id) log.studentId = data.id;
+      }
       return withRecordsOf(s);
     },
     async deleteStudent(id) {

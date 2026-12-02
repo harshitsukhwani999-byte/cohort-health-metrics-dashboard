@@ -12,7 +12,6 @@ datasource db {
 }
 
 enum Role {
-  MENTOR
   PROGRAM_LEAD
 }
 
@@ -47,12 +46,14 @@ enum OutreachStatus {
 
 model User {
   id           String         @id @default(cuid())
+  // Staff ID used on the login page (e.g. "admin").
+  loginId      String         @unique
   name         String
   email        String         @unique
   passwordHash String
   role         Role
-  // Program leads with accessAll may view every cohort. Everyone else only
-  // sees the cohorts listed in CohortAccess.
+  // accessAll lets an account view every batch; otherwise it sees only the
+  // batches listed in CohortAccess.
   accessAll    Boolean        @default(false)
   cohorts      CohortAccess[]
   outreachLogs OutreachLog[]
@@ -69,7 +70,7 @@ model Cohort {
   createdAt DateTime       @default(now())
 }
 
-// Which users may view which cohorts (mentor assignment, lead permissions).
+// Which staff accounts may view which batches.
 model CohortAccess {
   userId   String
   cohortId String
@@ -91,7 +92,7 @@ model Student {
   cohortId             String
   cohort               Cohort        @relation(fields: [cohortId], references: [id], onDelete: Restrict)
   status               StudentStatus @default(ACTIVE)
-  // Scores entered by mentors/leads.
+  // Scores entered by the program lead.
   evaluationScore      Float?
   vivaScore            Float?
   // Summary values used only when no raw records exist (e.g. imported

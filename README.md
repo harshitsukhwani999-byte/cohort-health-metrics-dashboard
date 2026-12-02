@@ -1,28 +1,33 @@
 # Cohort Health Metrics Dashboard (`PST_AD_055`)
 
-A dashboard for academic mentors and program leads to track attendance, assignment submissions, evaluation and viva scores, flag at-risk learners with clear rules, and follow up with students and parents.
+A dashboard for the batch C101 program team to track attendance, assignment submissions, evaluation and viva scores, flag at-risk learners with clear rules, and follow up with students and parents.
 
 It runs two ways:
 
-1. **Frontend-only demo** (4-week milestone): React reads `src/data/samplecohort.json` (75 learners in 2 cohorts) with predefined demo roles. No backend needed, so it deploys to Vercel as is.
-2. **Full PERN version** (10-week target): React + Express + PostgreSQL (Prisma), JWT login, roles enforced on the backend.
+1. **Frontend-only demo** (4-week milestone): React reads `src/data/samplecohort.json` (75 learners in batch C101) behind an ID and password login. Edits are saved in the browser, so no backend is needed, so it deploys to Vercel as is.
+2. **Full PERN version** (10-week target): React + Express + PostgreSQL (Prisma), JWT login, access enforced on the backend.
 
 Team: Akhil Anand Singh, Harshit Vikki Sukhawani. Mentor: Tanishka.
 
 ## Features
 
-**Executive KPIs and cohort analytics**
-- Summary cards: total cohort size, average attendance with a 75% benchmark bar, submission completion, average evaluation (/100) and viva (/20), at-risk count.
+**Secure login**
+- Staff log in with an ID and password and can log out from the navbar. The dashboard is not reachable without logging in, and the session expires after 8 hours.
+
+**Executive KPIs for batch C101**
+- Summary cards: total batch size, average attendance with a 75% benchmark bar, submission completion, average evaluation (/100) and viva (/20), at-risk count.
 - Automatic risk detection: attendance below 75% or submissions below 60%, with every reason shown.
 - Standing ratio donut (On-Track vs At-Risk %) and Attendance Spread bar chart (< 65%, 65–74%, 75–84%, 85%+). If the chart library fails, a table is shown instead.
 
-**Leaderboards**
-- Top 3 performers by combined evaluation + viva score.
-- Priority Attention: the 3 most urgent at-risk learners by lowest attendance, with guardian name, number and a one-click call button.
+**Evaluation and viva performance graph**
+- One combined graph of every learner's evaluation (out of 100, left axis) and viva (out of 20, right axis), ordered by student ID or by score, with batch averages and ranges.
+- Click the graph, a legend entry or a metric to open the detailed view: separate Evaluation and Viva graphs with the batch average line, median, range and score bands (80% and above, 60–79%, below 60%). Click a bar to open that student. A button switches back to the combined graph, with a smooth transition both ways.
 
 **Learner directory**
 - Instant search by name, student ID or parent name; sort by evaluation, attendance, submissions or name (click again to flip direction); Only At-Risk toggle; 15 learners per page.
-- Program Leads can enroll students (modal), view student and guardian details with score cards, edit metrics inline, and remove records.
+- Enroll students (modal), view student and guardian details with score cards, edit metrics inline, and remove records.
+- **Edit Details** in a student's view: change name, student ID, email, phone, status, guardian details, attendance/submission figures, and evaluation and viva marks, then Save or Cancel. Marks are validated (evaluation 0–100, viva 0–20) before saving, and changes appear everywhere at once (cards, graphs, directory, exports) and persist after a refresh.
+- Each student's view has their own Evaluation and Viva graph showing the actual marks next to the batch average. It updates as soon as the marks change.
 - Import rosters from `.json` or `.csv` (validated, bad rows listed and skipped). Export the current filtered view to CSV.
 
 **Outreach and audit log**
@@ -32,7 +37,7 @@ Team: Akhil Anand Singh, Harshit Vikki Sukhawani. Mentor: Tanishka.
 - Dark / Light mode toggle (navbar and drawer), remembered per browser.
 
 **Other**
-- Program Lead cohort comparison table; metric dictionary pop-up.
+- Metric dictionary pop-up.
 - Clear error states with Retry, empty states ("No students found."), and session-expiry handling.
 
 ## Tech stack
@@ -85,7 +90,13 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, choose the dataset, and continue as Program Lead or Mentor. Demo edits are kept for the browser tab session and cleared on logout.
+Open http://localhost:5173 and log in:
+
+| Login ID | Password |
+|---|---|
+| admin | Admin@123 |
+
+Demo edits are saved in the browser's local storage, so they survive a refresh and a logout. Use the reset button in the navbar to go back to the original sample data.
 
 ### Option B: API without a database
 
@@ -106,27 +117,27 @@ cd server
 npm install
 cp .env.example .env        # set DATABASE_URL, JWT_SECRET, DATA_SOURCE=prisma
 npx prisma migrate deploy   # creates the tables
-npm run seed                # 2 cohorts, 75 learners, raw attendance/submission records, 3 users
+npm run seed                # batch C101, 75 learners, raw attendance/submission records, 1 staff account
 npm run dev
 ```
 
 Then run the frontend with `VITE_API_URL=http://localhost:5000` as in option B.
 
-Seeded accounts (fictional, change before any public deployment):
+Seeded account (change the password before any public deployment):
 
-| Email | Password | Role | Access |
-|---|---|---|---|
-| lead@example.com | Lead@123 | Program Lead | All cohorts |
-| mentor@example.com | Mentor@123 | Mentor | C101 only |
-| mentor2@example.com | Mentor@123 | Mentor | C102 only |
+| Login ID | Password | Role |
+|---|---|---|
+| admin | Admin@123 | Program Lead (batch C101) |
+
+The API also accepts the account's email (`admin@example.com`) as the login ID.
 
 ### Tests, lint and build
 
 ```bash
-npm test               # 32 tests: metrics, at-risk rules, validation, CSV, search/sort
+npm test               # metrics, at-risk rules, eval/viva stats, validation, CSV, search/sort
 npm run lint
 npm run build
-cd server && npm test  # 22 tests: auth, API, role isolation, CRUD, import, outreach
+cd server && npm test  # login, API, batch access, CRUD, edit details, import, outreach
 ```
 
 ### Deployment
@@ -143,9 +154,9 @@ User ──< CohortAccess >── Cohort ──< Student ──< Attendance
 
 | Table | Key fields |
 |---|---|
-| User | id, name, email (unique), passwordHash, role (MENTOR / PROGRAM_LEAD), accessAll |
+| User | id, loginId (unique), name, email (unique), passwordHash, role (PROGRAM_LEAD), accessAll |
 | Cohort | id, name, startDate, endDate |
-| CohortAccess | userId + cohortId (mentor assignment / lead permissions) |
+| CohortAccess | userId + cohortId (which batches an account may open) |
 | Student | id, name, email, phone, guardianName/Phone/Email, cohortId, status, evaluationScore, vivaScore, plus optional summary fields (attendancePercentage, totalAssignments, submittedAssignments, lateAssignments) |
 | Attendance | studentId, date, status (PRESENT / ABSENT / EXCUSED); unique (studentId, date) |
 | Submission | studentId, assignmentId, week, status (SUBMITTED / PENDING / LATE), submittedAt; unique (studentId, assignmentId) |
@@ -159,39 +170,33 @@ When a student has raw attendance/submission records, metrics are computed from 
 
 All endpoints except health and login need `Authorization: Bearer <token>`. Errors always look like `{ "error": { "code": "INVALID_COHORT_ID", "message": "Please provide a valid cohort ID." } }`.
 
-| Method | Endpoint | Purpose | Roles |
+| Method | Endpoint | Purpose | Access |
 |---|---|---|---|
 | GET | /api/health | API and database status | public |
-| POST | /api/auth/login | Log in, returns JWT + user | public |
-| GET | /api/auth/me | Current user | any |
-| GET | /api/cohorts | Permitted cohorts with summary metrics | any |
-| GET | /api/cohorts/:id/metrics | Cohort summary metrics | any with access |
-| GET | /api/cohorts/:id/students | Student metrics and at-risk status (`?q=&onlyAtRisk=true&sort=attendance&dir=asc`) | any with access |
-| GET | /api/cohorts/:id/export | CSV export (same filters, same permissions) | any with access |
-| POST | /api/cohorts/:id/import | Bulk import `{ students: [...] }` | Program Lead |
-| GET | /api/students/:id | Student details, metrics, reasons | any with access |
-| GET | /api/students/:id/attendance | Attendance history | any with access |
-| GET | /api/students/:id/submissions | Submission history | any with access |
-| POST | /api/students | Enroll a student | Program Lead |
-| PATCH | /api/students/:id | Edit details or metrics | Program Lead |
-| DELETE | /api/students/:id | Remove a student | Program Lead |
-| GET | /api/outreach | Outreach log for permitted cohorts (`?cohortId=`) | any |
-| POST | /api/outreach | Log actions `{ entries: [...] }` | any with access |
-| PATCH | /api/outreach/:id | Set `status` to ANSWERED or PENDING | any with access |
+| POST | /api/auth/login | Log in with `{ loginId, password }`, returns JWT + user | public |
+| GET | /api/auth/me | Current user | logged in |
+| GET | /api/cohorts | Permitted cohorts with summary metrics | logged in |
+| GET | /api/cohorts/:id/metrics | Cohort summary metrics | logged in |
+| GET | /api/cohorts/:id/students | Student metrics and at-risk status (`?q=&onlyAtRisk=true&sort=attendance&dir=asc`) | logged in |
+| GET | /api/cohorts/:id/export | CSV export (same filters, same permissions) | logged in |
+| POST | /api/cohorts/:id/import | Bulk import `{ students: [...] }` | logged in |
+| GET | /api/students/:id | Student details, metrics, reasons | logged in |
+| GET | /api/students/:id/attendance | Attendance history | logged in |
+| GET | /api/students/:id/submissions | Submission history | logged in |
+| POST | /api/students | Enroll a student | logged in |
+| PATCH | /api/students/:id | Edit details or metrics | logged in |
+| DELETE | /api/students/:id | Remove a student | logged in |
+| GET | /api/outreach | Outreach log for permitted cohorts (`?cohortId=`) | logged in |
+| POST | /api/outreach | Log actions `{ entries: [...] }` | logged in |
+| PATCH | /api/outreach/:id | Set `status` to ANSWERED or PENDING | logged in |
 
 Status codes: 400 invalid input or filter, 401 not logged in or token expired (`TOKEN_EXPIRED`), 403 no permission, 404 not found, 503 database unavailable, 500 unexpected.
 
-## Roles and access rules
+## Access rules
 
-| | Mentor | Program Lead |
-|---|---|---|
-| Cohorts visible | Only assigned (CohortAccess) | All if `accessAll`, otherwise assigned |
-| View metrics, students, export | Assigned cohorts | Permitted cohorts |
-| Enroll / edit / delete / import | No (403) | Yes, in permitted cohorts |
-| Outreach and log follow-up | Yes, in assigned cohorts | Yes |
-| Cohort comparison table | No | Yes |
+The dashboard covers one batch, C101. Every endpoint except health and login needs a valid token, and the account must have access to the batch (`accessAll` or a `CohortAccess` row). Requests for any other batch ID return 404.
 
-Checks run on the backend for every request (`server/src/lib/access.js`); the frontend only hides buttons for convenience. The user is reloaded from the database on each request so revoked access applies at once.
+Checks run on the backend for every request (`server/src/lib/access.js`); The user is reloaded from the database on each request so revoked access applies at once.
 
 ## Metric definitions and at-risk rules
 
@@ -204,15 +209,17 @@ See [docs/METRIC_DICTIONARY.md](docs/METRIC_DICTIONARY.md). In short: attendance
 - Secrets come from environment variables; nothing secret is in the frontend.
 - Imported and submitted data is validated (ranges, negative counts, submitted ≤ expected, unique IDs) on both client and server.
 - CSV export guards against spreadsheet formula injection.
-- Logout clears the session, demo data and cached queries.
+- Logout clears the session and cached queries. Demo edits stay saved in the browser until you press reset.
+- In demo mode the password is checked against a SHA-256 hash in the browser. This keeps the password out of the code but is not real security, because anyone can read frontend code. Use the API mode (bcrypt + JWT) for real deployments.
 
 ## Design decisions and assumptions
 
 - **Outreach does not send anything automatically.** The PRD lists automated messaging and alert delivery as out of scope, so call, WhatsApp and email buttons open the user's own dialer, WhatsApp or mail app with a pre-filled draft, and the user presses Send. "Notify All At-Risk" opens one BCC draft. The app only records that the action was opened.
 - Fields beyond the PRD data model (phone, guardian details, evaluation and viva scores, outreach log) were added for the requested dashboard features.
-- Combined score for the leaderboard weights evaluation and viva equally after converting both to percentages.
+- The combined graph puts evaluation and viva on their own axes (out of 100 and out of 20) so both show their real marks. The detailed views and the student graph compare them as a % of the maximum marks.
+- The CSV report keeps a combined score column: evaluation % and viva % averaged equally.
 - Inline editing of attendance/submissions applies to students whose metrics come from summary values. Where raw records exist, those numbers are computed and the inputs are disabled; evaluation and viva are always editable.
-- In demo mode there is no real authentication (PRD-approved demo limitation) and changes last only for the browser tab session.
+- Demo mode keeps edits in the browser's local storage, so they are per browser and not shared between devices.
 
 ## Screenshots and deployment link
 

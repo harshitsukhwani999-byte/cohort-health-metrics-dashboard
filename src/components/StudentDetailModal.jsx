@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import Modal from './Modal.jsx';
+import StudentEditForm from './StudentEditForm.jsx';
+import StudentPerformanceChart from './StudentPerformanceChart.jsx';
 import StandingBadge from './StandingBadge.jsx';
 import OutreachMenu from './OutreachMenu.jsx';
 import { Loading } from './StateViews.jsx';
@@ -75,7 +78,16 @@ function History({ studentId }) {
   );
 }
 
-export default function StudentDetailModal({ student: s, thresholds, outreach, onClose }) {
+export default function StudentDetailModal({ student: s, students, thresholds, outreach, onSave, onClose }) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  async function handleSave(patch) {
+    await onSave(patch);
+    setEditing(false);
+    setSaved(true);
+  }
+
   return (
     <Modal
       title={
@@ -86,66 +98,99 @@ export default function StudentDetailModal({ student: s, thresholds, outreach, o
       onClose={onClose}
       size="modal-lg"
       footer={
-        <>
-          <OutreachMenu student={s} outreach={outreach} size="md" align="start" dropUp />
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Close
-          </button>
-        </>
+        editing ? null : (
+          <>
+            <OutreachMenu student={s} outreach={outreach} size="md" align="start" dropUp />
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setSaved(false);
+                setEditing(true);
+              }}
+            >
+              <i className="bi bi-pencil-square me-1" />
+              Edit details
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Close
+            </button>
+          </>
+        )
       }
     >
-      {s.atRisk && (
-        <div className="alert alert-danger py-2">
-          <strong>At-risk reasons:</strong> {s.reasons.join(' · ')}
-          <div className="small mt-1">This flag is a prompt for human review, not a prediction.</div>
+      {editing ? (
+        <StudentEditForm student={s} onSave={handleSave} onCancel={() => setEditing(false)} />
+      ) : (
+        <div className="fade-in-up">
+          {saved && (
+            <div className="alert alert-success py-2 small d-flex align-items-center gap-2">
+              <i className="bi bi-check-circle" />
+              Changes saved. The dashboard, charts and directory now use the updated details.
+            </div>
+          )}
+          {s.atRisk && (
+            <div className="alert alert-danger py-2">
+              <strong>At-risk reasons:</strong> {s.reasons.join(' · ')}
+              <div className="small mt-1">This flag is a prompt for human review, not a prediction.</div>
+            </div>
+          )}
+          {s.notes?.length > 0 && <div className="alert alert-warning py-2 small">{s.notes.join(' · ')}</div>}
+
+          <div className="row g-2 mb-3">
+            <ScoreCard
+              label="Attendance"
+              value={fmtPct(s.attendance.percentage)}
+              className={pctClass(s.attendance.percentage, thresholds.attendance)}
+              sub={s.attendance.source === 'records' ? `${s.attendance.present}/${s.attendance.eligible} sessions${s.attendance.excused ? `, ${s.attendance.excused} excused` : ''}` : `min ${thresholds.attendance}%`}
+            />
+            <ScoreCard
+              label="Submissions"
+              value={fmtPct(s.submission.percentage)}
+              className={pctClass(s.submission.percentage, thresholds.submission)}
+              sub={`${fmtNum(s.submission.completed)}/${fmtNum(s.submission.expected)} · ${s.submission.late || 0} late`}
+            />
+            <ScoreCard label="Evaluation" value={fmtNum(s.evaluationScore)} sub="out of 100" className="text-eval" />
+            <ScoreCard label="Viva" value={fmtNum(s.vivaScore)} sub="out of 20" className="text-viva" />
+          </div>
+
+          <div className="border rounded-3 p-3 mb-3">
+            <h6 className="mb-2">
+              <i className="bi bi-bar-chart me-1" />
+              Evaluation &amp; viva performance
+            </h6>
+            <StudentPerformanceChart student={s} students={students} />
+          </div>
+
+          <div className="row g-3 mb-3">
+            <div className="col-md-6">
+              <div className="border rounded-3 p-3 h-100">
+                <h6 className="mb-2">
+                  <i className="bi bi-person me-1" />
+                  Student contact
+                </h6>
+                <Contact icon="bi-envelope" label="Email" value={s.email} href={s.email && `mailto:${s.email}`} />
+                <Contact icon="bi-telephone" label="Phone" value={s.phone} />
+                <Contact icon="bi-collection" label="Batch" value={s.cohortId} />
+                <Contact icon="bi-toggle-on" label="Status" value={s.status === 'ACTIVE' ? 'Active' : 'Inactive'} />
+              </div>
+            </div>
+            <div className="col-md-6">
+              <div className="border rounded-3 p-3 h-100">
+                <h6 className="mb-2">
+                  <i className="bi bi-person-hearts me-1" />
+                  Parent / guardian
+                </h6>
+                <Contact icon="bi-person" label="Name" value={s.guardianName} />
+                <Contact icon="bi-telephone" label="Phone" value={s.guardianPhone} />
+                <Contact icon="bi-envelope" label="Email" value={s.guardianEmail} href={s.guardianEmail && `mailto:${s.guardianEmail}`} />
+              </div>
+            </div>
+          </div>
+
+          <History studentId={s.id} />
         </div>
       )}
-      {s.notes?.length > 0 && <div className="alert alert-warning py-2 small">{s.notes.join(' · ')}</div>}
-
-      <div className="row g-2 mb-3">
-        <ScoreCard
-          label="Attendance"
-          value={fmtPct(s.attendance.percentage)}
-          className={pctClass(s.attendance.percentage, thresholds.attendance)}
-          sub={s.attendance.source === 'records' ? `${s.attendance.present}/${s.attendance.eligible} sessions${s.attendance.excused ? `, ${s.attendance.excused} excused` : ''}` : `min ${thresholds.attendance}%`}
-        />
-        <ScoreCard
-          label="Submissions"
-          value={fmtPct(s.submission.percentage)}
-          className={pctClass(s.submission.percentage, thresholds.submission)}
-          sub={`${fmtNum(s.submission.completed)}/${fmtNum(s.submission.expected)} · ${s.submission.late || 0} late`}
-        />
-        <ScoreCard label="Evaluation" value={fmtNum(s.evaluationScore)} sub="out of 100" />
-        <ScoreCard label="Viva" value={fmtNum(s.vivaScore)} sub={`out of 20 · combined ${fmtPct(s.combinedScore)}`} />
-      </div>
-
-      <div className="row g-3 mb-3">
-        <div className="col-md-6">
-          <div className="border rounded-3 p-3 h-100">
-            <h6 className="mb-2">
-              <i className="bi bi-person me-1" />
-              Student contact
-            </h6>
-            <Contact icon="bi-envelope" label="Email" value={s.email} href={s.email && `mailto:${s.email}`} />
-            <Contact icon="bi-telephone" label="Phone" value={s.phone} />
-            <Contact icon="bi-collection" label="Cohort" value={s.cohortId} />
-            <Contact icon="bi-toggle-on" label="Status" value={s.status === 'ACTIVE' ? 'Active' : 'Inactive'} />
-          </div>
-        </div>
-        <div className="col-md-6">
-          <div className="border rounded-3 p-3 h-100">
-            <h6 className="mb-2">
-              <i className="bi bi-person-hearts me-1" />
-              Parent / guardian
-            </h6>
-            <Contact icon="bi-person" label="Name" value={s.guardianName} />
-            <Contact icon="bi-telephone" label="Phone" value={s.guardianPhone} />
-            <Contact icon="bi-envelope" label="Email" value={s.guardianEmail} href={s.guardianEmail && `mailto:${s.guardianEmail}`} />
-          </div>
-        </div>
-      </div>
-
-      <History studentId={s.id} />
     </Modal>
   );
 }

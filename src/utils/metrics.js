@@ -85,8 +85,8 @@ export function submissionFromRecords(records = [], policy = POLICY) {
   };
 }
 
-// Combined performance used by the leaderboard: evaluation (/100) and viva
-// (/20) are both converted to percentages and averaged with equal weight.
+// Combined performance: evaluation (/100) and viva (/20) are both converted
+// to percentages and averaged with equal weight (shown in the CSV report).
 export function combinedScore(evaluationScore, vivaScore) {
   const parts = [];
   if (isValidNumber(evaluationScore)) parts.push((evaluationScore / SCORE_LIMITS.evaluation) * 100);
@@ -241,31 +241,58 @@ export function computeCohortMetrics(studentMetrics, cohortId = null) {
   };
 }
 
-// Top performers: ranked by combined evaluation + viva score, ties broken by
-// attendance and then name so the order is stable.
-export function topPerformers(studentMetrics, n = 3) {
-  return studentMetrics
-    .filter((s) => isEligible(s) && isValidNumber(s.combinedScore))
-    .sort(
-      (a, b) =>
-        b.combinedScore - a.combinedScore ||
-        (b.attendance?.percentage ?? -1) - (a.attendance?.percentage ?? -1) ||
-        a.name.localeCompare(b.name),
-    )
-    .slice(0, n);
+// Summary statistics for one score series (used by the performance graphs).
+// Missing scores are skipped, never counted as 0.
+export function scoreStats(values) {
+  const valid = values.filter(isValidNumber).sort((a, b) => a - b);
+  if (valid.length === 0) return { count: 0, average: null, median: null, min: null, max: null };
+  const mid = Math.floor(valid.length / 2);
+  const median = valid.length % 2 ? valid[mid] : (valid[mid - 1] + valid[mid]) / 2;
+  return {
+    count: valid.length,
+    average: round1(mean(valid)),
+    median: round1(median),
+    min: valid[0],
+    max: valid[valid.length - 1],
+  };
 }
 
-// Priority attention: at-risk students sorted by lowest attendance first.
-// Students with unknown attendance go last.
-export function priorityAttention(studentMetrics, n = 3) {
-  const attendanceOrMax = (s) => (isValidNumber(s.attendance?.percentage) ? s.attendance.percentage : Infinity);
+// Performance bands as a share of the maximum mark, so evaluation (/100)
+// and viva (/20) are grouped the same way.
+export const SCORE_BANDS = Object.freeze([
+  { key: 'high', label: '80% and above', min: 80, max: Infinity },
+  { key: 'mid', label: '60–79%', min: 60, max: 80 },
+  { key: 'low', label: 'Below 60%', min: -Infinity, max: 60 },
+]);
+
+export function scoreBands(values, maxMark) {
+  const counts = SCORE_BANDS.map((b) => ({ key: b.key, label: b.label, count: 0 }));
+  for (const v of values) {
+    if (!isValidNumber(v)) continue;
+    const pct = (v / maxMark) * 100;
+    const i = SCORE_BANDS.findIndex((b) => pct >= b.min && pct < b.max);
+    counts[i].count += 1;
+  }
+  return counts;
+}
+
+// Evaluation and viva scores of every active student who has at least one
+// mark, in student ID order. This is the data behind the batch graphs.
+export function performanceSeries(studentMetrics) {
   return studentMetrics
-    .filter((s) => isEligible(s) && s.atRisk)
-    .sort(
-      (a, b) =>
-        attendanceOrMax(a) - attendanceOrMax(b) ||
-        (a.submission?.percentage ?? Infinity) - (b.submission?.percentage ?? Infinity) ||
-        a.name.localeCompare(b.name),
-    )
-    .slice(0, n);
+    .filter((s) => isEligible(s) && (isValidNumber(s.evaluationScore) || isValidNumber(s.vivaScore)))
+    .map((s) => ({ id: s.id, name: s.name, evaluationScore: s.evaluationScore, vivaScore: s.vivaScore }))
+    .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+}
+
+// Batch-level evaluation and viva summary for the performance panel.
+export function batchPerformance(studentMetrics) {
+  const series = performanceSeries(studentMetrics);
+  const evaluations = series.map((s) => s.evaluationScore);
+  const vivas = series.map((s) => s.vivaScore);
+  return {
+    series,
+    evaluation: { ...scoreStats(evaluations), outOf: SCORE_LIMITS.evaluation, bands: scoreBands(evaluations, SCORE_LIMITS.evaluation) },
+    viva: { ...scoreStats(vivas), outOf: SCORE_LIMITS.viva, bands: scoreBands(vivas, SCORE_LIMITS.viva) },
+  };
 }

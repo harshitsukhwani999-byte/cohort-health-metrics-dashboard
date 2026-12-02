@@ -1,8 +1,9 @@
-// Frontend-only demo data source (PRD: "for the frontend-only demo these
+// Frontend-only data source (PRD: "for the frontend-only demo these
 // operations can be implemented as JavaScript functions over the sample
-// JSON"). It mirrors the API: same functions, same permission rules, and the
-// same shared metric functions. Changes live in sessionStorage only, so they
-// survive a page refresh but are cleared on logout.
+// JSON"). It mirrors the API: same functions and the same shared metric
+// functions. Batch C101 starts from src/data/samplecohort.json and every edit
+// is saved in this browser's localStorage, so changes survive a refresh and a
+// logout. "Reset data" in the navbar restores the original sample.
 
 import {
   DEFAULT_THRESHOLDS,
@@ -13,23 +14,40 @@ import {
 } from '../utils/index.js';
 import { ApiError } from './apiClient.js';
 
-const STORE_KEY = 'chd-demo-store';
+const STORE_KEY = 'chd-c101-data-v1';
 
-// Sample JSON files in src/data, loaded on demand so a load failure can be
-// shown with a Retry button (PRD section 12).
-export const DEMO_DATASETS = {
-  demo: { label: 'Cohort dataset (2 cohorts, 75 learners)', load: () => import('../data/samplecohort.json') },
-  prd: { label: 'PRD sample (1 cohort, 3 learners)', load: () => import('../data/prd-sample.json') },
+// Loaded on demand so a load failure can be shown with a Retry button.
+const loadSample = () => import('../data/samplecohort.json');
+
+// Staff account for the frontend-only build. Only a salted SHA-256 hash of
+// the password is stored here. Without a backend this cannot be fully secret
+// (anyone can read browser code), so the API mode with JWT and bcrypt is the
+// secure option; see README "Authentication".
+export const DEMO_ACCOUNT = {
+  loginId: 'admin',
+  passwordHash: 'e58abfa5409cbb1517f7d50e595c4e7f49e97ad062ed378dac2f84e979fb34fc',
+  user: { id: 'staff-admin', loginId: 'admin', name: 'Program Lead', email: 'admin@example.com', role: 'PROGRAM_LEAD', accessAll: true, cohortIds: ['C101'] },
 };
 
-export const DEMO_USERS = {
-  PROGRAM_LEAD: { id: 'demo-lead', name: 'Demo Program Lead', email: 'lead@example.com', role: 'PROGRAM_LEAD', accessAll: true, cohortIds: [] },
-  MENTOR: { id: 'demo-mentor', name: 'Demo Mentor', email: 'mentor@example.com', role: 'MENTOR', accessAll: false, cohortIds: ['C101'] },
-};
+async function sha256(text) {
+  if (!globalThis.crypto?.subtle) throw new ApiError(0, 'INSECURE_CONTEXT', 'Login needs a secure page (https or localhost).');
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Checks an ID and password for the frontend-only build.
+export async function verifyDemoLogin(loginId, password) {
+  const id = String(loginId || '').trim().toLowerCase();
+  const hash = await sha256(`cohort-health-c101:${id}:${password}`);
+  if (id !== DEMO_ACCOUNT.loginId || hash !== DEMO_ACCOUNT.passwordHash) {
+    throw new ApiError(401, 'INVALID_CREDENTIALS', 'Incorrect ID or password.');
+  }
+  return DEMO_ACCOUNT.user;
+}
 
 function readStore() {
   try {
-    return JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null');
+    return JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
   } catch {
     return null;
   }
@@ -37,15 +55,17 @@ function readStore() {
 
 function writeStore(state) {
   try {
-    sessionStorage.setItem(STORE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    /* storage full or blocked: keep working in memory */
+    return false; // storage full or blocked: keep working in memory
   }
 }
 
-export function clearDemoStore() {
+// Restores the original sample data (removes all saved edits).
+export function resetDemoData() {
   try {
-    sessionStorage.removeItem(STORE_KEY);
+    localStorage.removeItem(STORE_KEY);
   } catch {
     /* ignore */
   }
@@ -54,20 +74,19 @@ export function clearDemoStore() {
 const delay = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 const forbidden = (msg = 'You do not have permission to do that.') => new ApiError(403, 'FORBIDDEN', msg);
 
-export function createDemoSource({ user, datasetKey = 'demo' }) {
+export function createDemoSource({ user }) {
   let state = null;
 
   async function load() {
     if (state) return state;
     const saved = readStore();
-    if (saved && saved.datasetKey === datasetKey) {
+    if (saved?.students) {
       state = saved;
       return state;
     }
-    const dataset = DEMO_DATASETS[datasetKey] || DEMO_DATASETS.demo;
     let json;
     try {
-      json = (await dataset.load()).default;
+      json = (await loadSample()).default;
     } catch {
       throw new ApiError(0, 'SAMPLE_LOAD_FAILED', 'The sample cohort JSON could not be loaded.');
     }
@@ -75,7 +94,7 @@ export function createDemoSource({ user, datasetKey = 'demo' }) {
     if (cohorts.length === 0 && students.length === 0) {
       throw new ApiError(422, 'INVALID_DATA', `The sample data format is invalid. ${errors[0] || ''}`);
     }
-    state = { datasetKey, cohorts, students, outreach: [], warnings: errors };
+    state = { cohorts, students, outreach: [], warnings: errors };
     writeStore(state);
     return state;
   }
@@ -101,6 +120,11 @@ export function createDemoSource({ user, datasetKey = 'demo' }) {
 
   return {
     mode: 'demo',
+    // Restores the original sample (used by "Reset data").
+    async reset() {
+      resetDemoData();
+      state = null;
+    },
     async listCohorts() {
       await load();
       await delay();
@@ -146,9 +170,16 @@ export function createDemoSource({ user, datasetKey = 'demo' }) {
       await load();
       if (!isLead()) throw forbidden('Only a Program Lead can edit students.');
       const existing = requireStudent(id);
-      const { valid, errors, value } = validateStudent({ ...existing, ...patch, id: existing.id });
+      const { valid, errors, value } = validateStudent({ ...existing, ...patch });
       if (!valid) throw new ApiError(400, 'INVALID_STUDENT', 'Please fix the highlighted fields.', errors);
       if (value.cohortId !== existing.cohortId) requireCohort(value.cohortId);
+      if (value.id !== existing.id && state.students.some((s) => s.id === value.id)) {
+        throw new ApiError(400, 'DUPLICATE_STUDENT_ID', `Student ID ${value.id} already exists.`);
+      }
+      // Keep outreach log entries linked when the student ID changes.
+      if (value.id !== existing.id) {
+        for (const log of state.outreach) if (log.studentId === existing.id) log.studentId = value.id;
+      }
       Object.assign(existing, value);
       save();
       return metricsOf(existing);
@@ -170,9 +201,7 @@ export function createDemoSource({ user, datasetKey = 'demo' }) {
       const accepted = [];
       for (const s of students) {
         const existing = state.students.find((x) => x.id === s.id);
-        if (existing && existing.cohortId !== cohortId) {
-          errors.push(`Student ${s.id}: already enrolled in another cohort, row skipped.`);
-        } else if (existing) {
+        if (existing) {
           Object.assign(existing, s);
           updated += 1;
           accepted.push(s);
