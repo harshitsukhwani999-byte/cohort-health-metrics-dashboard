@@ -1,0 +1,157 @@
+// Cohort Health Metrics Dashboard - PostgreSQL schema (PRD section 8).
+// Extra fields beyond the PRD (contact details, guardian, scores, outreach
+// log) support the dashboard features requested by the team.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PROGRAM_LEAD
+}
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  PENDING
+  LATE
+}
+
+enum OutreachChannel {
+  CALL
+  WHATSAPP
+  EMAIL
+  BULK_EMAIL
+}
+
+enum OutreachStatus {
+  PENDING
+  ANSWERED
+}
+
+model User {
+  id           String         @id @default(cuid())
+  // Staff ID used on the login page (e.g. "admin").
+  loginId      String         @unique
+  name         String
+  email        String         @unique
+  passwordHash String
+  role         Role
+  // accessAll lets an account view every batch; otherwise it sees only the
+  // batches listed in CohortAccess.
+  accessAll    Boolean        @default(false)
+  cohorts      CohortAccess[]
+  outreachLogs OutreachLog[]
+  createdAt    DateTime       @default(now())
+}
+
+model Cohort {
+  id        String         @id
+  name      String
+  startDate DateTime?
+  endDate   DateTime?
+  students  Student[]
+  access    CohortAccess[]
+  createdAt DateTime       @default(now())
+}
+
+// Which staff accounts may view which batches.
+model CohortAccess {
+  userId   String
+  cohortId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cohort   Cohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+
+  @@id([userId, cohortId])
+  @@index([cohortId])
+}
+
+model Student {
+  id                   String        @id
+  name                 String
+  email                String?
+  phone                String?
+  guardianName         String?
+  guardianPhone        String?
+  guardianEmail        String?
+  cohortId             String
+  cohort               Cohort        @relation(fields: [cohortId], references: [id], onDelete: Restrict)
+  status               StudentStatus @default(ACTIVE)
+  // Scores entered by the program lead.
+  evaluationScore      Float?
+  vivaScore            Float?
+  // Summary values used only when no raw records exist (e.g. imported
+  // rosters). When records exist the metrics are computed from them.
+  attendancePercentage Float?
+  totalAssignments     Int?
+  submittedAssignments Int?
+  lateAssignments      Int?
+  attendance           Attendance[]
+  submissions          Submission[]
+  outreachLogs         OutreachLog[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([cohortId])
+  @@index([cohortId, status])
+  @@index([name])
+}
+
+model Attendance {
+  id        String           @id @default(cuid())
+  studentId String
+  student   Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date      DateTime         @db.Date
+  status    AttendanceStatus
+
+  // Uniqueness rule: one attendance record per student per day.
+  @@unique([studentId, date])
+  @@index([studentId])
+}
+
+model Submission {
+  id           String           @id @default(cuid())
+  studentId    String
+  student      Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  assignmentId String
+  week         Int
+  status       SubmissionStatus
+  submittedAt  DateTime?
+
+  @@unique([studentId, assignmentId])
+  @@index([studentId])
+  @@index([week])
+}
+
+model OutreachLog {
+  id            String          @id @default(cuid())
+  studentId     String?
+  student       Student?        @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  studentName   String
+  cohortId      String
+  channel       OutreachChannel
+  recipient     String
+  recipientType String
+  status        OutreachStatus  @default(PENDING)
+  createdById   String
+  createdBy     User            @relation(fields: [createdById], references: [id])
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([cohortId, createdAt])
+}
